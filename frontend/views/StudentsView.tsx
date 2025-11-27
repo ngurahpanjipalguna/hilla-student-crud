@@ -7,6 +7,9 @@ import StudentForm from './StudentForm';
 import { ConfirmDialog, ConfirmDialogOpenedChangedEvent } from '@hilla/react-components/ConfirmDialog.js';
 import { Button } from '@hilla/react-components/Button.js';
 
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
+
 export default function StudentsView() {
     const [students, setStudents] = useState<Student[]>([]);
     const [showForm, setShowForm] = useState(false);
@@ -89,24 +92,59 @@ export default function StudentsView() {
         }
     }
 
+    // ============================
+    // EXPORT TO EXCEL
+    // ============================
+    function exportToExcel() {
+        const worksheet = XLSX.utils.json_to_sheet(
+            students.map(s => ({
+                ID: s.id,
+                Name: s.name,
+                Lastname: s.lastname,
+                Grade: s.grade
+            }))
+        );
+
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+
+        const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+        const data = new Blob([excelBuffer], { type: 'application/octet-stream' });
+        saveAs(data, "students.xlsx");
+    }
+
     return (
         <div className='form-view'>
-                <Button className='form-button1' onClick={() => setShowForm(!showForm)}>{showForm ? 'Show Students' : 'Add Student'}</Button>
+            <Button className='form-button1' onClick={() => setShowForm(!showForm)}>
+                {showForm ? 'Show Students' : 'Add Student'}
+            </Button>
+
+            {!showForm && (
+                <Button theme="primary" style={{ marginLeft: '10px' }} onClick={exportToExcel}>
+                    Export to Excel
+                </Button>
+            )}
+
             {showForm ? (
                 <StudentForm onSubmit={addStudent} selectedStudent={selectedStudentForEdit} />
             ) : (
                 <div>
-                    <Grid items={students as Student[]}> 
+                    <Grid items={students as Student[]}>
                         <GridColumn path="name" header="Name" />
                         <GridColumn path="lastname" header="Lastname" />
                         <GridColumn path="grade" header="Grade" />
-                        <GridColumn header="Actions" renderer={({ item }) => (
-                            <div>
-                                <button className='edit' onClick={() => editStudent(item)}>Edit</button>
-                                <button className='delete' onClick={() => confirmDelete(item)}>Delete</button>
-                            </div>
-                        )} />
+
+                        <GridColumn
+                            header="Actions"
+                            renderer={({ item }) => (
+                                <div>
+                                    <button className='edit' onClick={() => editStudent(item)}>Edit</button>
+                                    <button className='delete' onClick={() => confirmDelete(item)}>Delete</button>
+                                </div>
+                            )}
+                        />
                     </Grid>
+
                     <ConfirmDialog
                         header={`Delete "${studentToDelete?.name}"?`}
                         cancelButtonVisible
@@ -116,7 +154,7 @@ export default function StudentsView() {
                         onOpenedChanged={handleDialogOpenedChanged}
                         onCancel={() => {
                             setStudentToDelete(null);
-                            setDialogOpened(false); 
+                            setDialogOpened(false);
                         }}
                         onConfirm={deleteStudent}
                     >
